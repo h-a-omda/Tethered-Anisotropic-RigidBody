@@ -5,7 +5,7 @@
 \usepackage{orcidlink}
 \begin{document}
 
-\title{Dynamics of a Tethered Anisotropic Dissipative Rigid-Body System with Asymmetric Drag and Penalty Regularization}
+\title{Dynamics of a Tethered Rigid Body under Asymmetric Drag}
 \author{Hassan Ahmed}
 \email{hassanahmed22128@gmail.com}
 \thanks{ORCID iD: \href{https://orcid.org/0009-0003-5728-5270}{0009-0003-5728-5270}}
@@ -15,29 +15,29 @@
 \date{\today}
 
 \begin{abstract}
-This work models an eccentric-mass rigid-body system subject to dissipative anisotropic and asymmetric drag, and a unilateral tether anchor. Extending classical directional-resistance archetypes into a tethered, dissipative domain, the system avoids analytical differential-algebraic equation (DAE) reductions and discrete impulse-momentum resets. Instead, it is formulated using a Newton-Euler force-balance approach coupled with high-stiffness penalty regularization (\(k = 1,000,000\)). The resulting stiff ordinary differential equation (ODE) system is resolved via the implicit Radau collocation method, capturing rapid tension spikes at the tether-snap boundary while ensuring thermodynamic consistency and energy dissipation.
+We simulate the planar motion of a rigid body subject to asymmetric quadratic drag and a unilateral elastic tether. Instead of using differential-algebraic equations (DAEs) or discrete impulse resets, we enforce the tether boundary continuously with a spring-damper penalty force (\(k = 10^6\text{ N/m}\)) in a Newton-Euler model. When the tether goes taut, the large spring constant makes the system numerically stiff, so we integrate it using an implicit Radau IIA solver. This approach captures the sudden tension spikes at impact without numerical chatter while tracking energy loss.
 \end{abstract}
 
 \maketitle
 
 \section{Introduction}
-Simulating open mechanical systems subject to directional resistance—historically typified by rolling coins, skate models, and the classical Chaplygin sleigh [1]—traditionally relies on ideal kinematic constraint formulations, such as Lagrange multipliers within a differential-algebraic (DAE) framework [2]. While foundational treatises established core trajectory mechanics, modern extensions increasingly focus on open, dissipative domains governed by asymmetric dry friction and fluid-structure interactions [3, 4].
+To model systems with directional resistance, like rolling coins, ice skates, or the Chaplygin sleigh, physicists normally enforce nonholonomic constraints with Lagrange multipliers inside a differential-algebraic equation (DAE) framework. That works cleanly for ideal motion, but adding asymmetric friction and hydrodynamic drag quickly complicates the math.
 
-Introducing unilateral boundaries like a flexible tether, combined with non-conservative asymmetric drag, creates severe numerical stiffness and event-driven index singularities. Traditional event-driven DAE schemes often fail when the tether engages because of sudden momentum resets and algebraic index transitions. To bypass these limitations, we couple continuous penalty regularization with implicit collocation. This approach successfully tracks the system's chiral trajectories and energy dissipation without numerical divergence.
+Adding a flexible tether alongside asymmetric drag makes the equations numerically stiff and creates discontinuities when the line pulls tight. Standard event-driven DAE solvers often struggle at that limit because they have to halt, reset momentum, and handle index changes. Instead, we replace the hard constraint with a continuous penalty force and integrate the system using implicit collocation. This method tracks the curved trajectories and energy loss without blowing up.
 
-\section{Physical Model and Kinematic Constraints}
+\section{Model and Constraints}
 
-The physical system consists of a rigid-body mass distribution moving on a two-dimensional horizontal plane, defined by its center-of-mass coordinates and orientation angle \(\theta\).
+We track a rigid body moving on a horizontal plane using its center-of-mass position and orientation angle \(\theta\).
 
-The total external force acting on the body is decomposed into two components: a conservative penalty force \(\mathbf{F}_{\text{tether}}\) modeling the elastic tether, and a non-conservative, velocity-dependent medium drag force \(\mathbf{F}_{\text{drag}}\). 
+The body experiences penalty tension \(\mathbf{F}_{\text{tether}}\) from the elastic tether alongside velocity-dependent drag \(\mathbf{F}_{\text{drag}}\).
 
-Unlike ideal rigid constraints that perform zero net work, the finite-stiffness penalty formulation allows transient boundary penetration (\(r > L\)), during which the tether force performs conservative work by storing and releasing energy via \(V_{\text{spring}}\). This regularized force approaches an ideal workless constraint only in the limit \(k \to \infty\).
+A rigid constraint does no net work, whereas a finite-stiffness tether stretches past the boundary (\(r > L\)). It stores and releases energy \(V_{\text{spring}}\) while deformed, behaving like an inextensible line only as \(k \to \infty\).
 
-\section{Newton-Euler Formulation and Anisotropic Drag}
+\section{Equations of Motion and Drag}
 
-Instead of using ideal kinematic constraints, the equations of motion are formulated via direct component-wise Newton-Euler balances for an open dissipative system. Let \((x, y)\) denote the center-of-mass (COM) coordinates in the inertial frame, \(\theta\) the yaw orientation angle, and \((u, v)\) the body-fixed velocity components aligned with the longitudinal and lateral axes of the rigid body.
+We write the equations of motion from Newton-Euler balances rather than kinematic constraints. The inertial center-of-mass (COM) coordinates are \((x, y)\) with yaw angle \(\theta\), while \((u, v)\) give the velocities along the longitudinal and lateral axes.
 
-The translational and rotational dynamics are governed by the explicit scalar equations:
+Balancing forces and torque gives the equations of motion:
 
 \begin{equation}
 m \ddot{x} = F_{\text{tether}, x} + F_{\text{drag}, x}
@@ -51,99 +51,97 @@ m \ddot{y} = F_{\text{tether}, y} + F_{\text{drag}, y}
 I \ddot{\theta} = \tau_{\text{asym}}
 \end{equation}
 
-where \(m\) is total mass and \(I\) is the moment of inertia about the COM. Because the net medium drag force is applied at a discrete offset position \(\mathbf{r}_f = [x_f, y_f]^T\) rather than directly at the center of mass, it generates an asymmetric turning torque given by the 2D cross-product:
+where \(m\) is the mass and \(I\) is the moment of inertia about the COM. Applying the drag force at an offset \(\mathbf{r}_f = [x_f, y_f]^T\) produces a torque:
 \begin{equation}
 \tau_{\text{asym}} = \mathbf{r}_f \times \mathbf{F}_{\text{drag, body}} = x_f F_{\text{drag, body}, \perp} - y_f F_{\text{drag, body}, \parallel}
 \end{equation}
-where $\mathbf{r}_f = [x_f, y_f]^T$ is the drag offset vector defined entirely within the body-fixed frame, and $F_{\text{drag, body}, \parallel}$ and $F_{\text{drag, body}, \perp}$ represent the longitudinal and transverse components of the body-frame drag force, respectively.
+where $\mathbf{r}_f = [x_f, y_f]^T$ is the drag offset in the body frame, and $F_{\text{drag, body}, \parallel}$ and $F_{\text{drag, body}, \perp}$ are the longitudinal and transverse force components.
 
-Drag is explicitly asymmetric relative to the COM, modeled as velocity-dependent quadratic damping forces in the body frame:
+Quadratic drag acts asymmetrically in the body frame:
 \begin{equation}
 \mathbf{F}_{\text{drag, body}} = - \begin{bmatrix} c_{\parallel} |u| u \\ c_{\perp} |v| v \end{bmatrix}
 \end{equation}
-where \(c_{\parallel} \neq c_{\perp}\) introduces spatial and directional asymmetry. This formulation represents a hydrodynamic cross-flow drag model—akin to slender-body theory for a submerged profile in a fluid medium, where transverse form drag scales quadratically. While quadratic damping (\(v|v\)) decays as \(v \to 0\), the large magnitude of the transverse coefficient (\(c_{\perp} = 50.0 \gg c_{\parallel}\)) ensures that lateral velocities and cumulative drift remain strictly bounded below observational thresholds throughout the operational window. Transformed into the inertial frame via the rotation matrix \(R(\theta)\), this asymmetric drag generates the net turning torque \(\tau_{\text{asym}}\).
+where \(c_{\parallel} \neq c_{\perp}\) sets the directional asymmetry. This model matches slender-body theory, where transverse resistance scales quadratically. Because \(c_{\perp} = 50.0 \gg c_{\parallel}\), transverse velocity and drift stay small even though \(v|v|\) vanishes as \(v \to 0\). Applying the resulting force at the offset \(\mathbf{r}_f\) generates the torque \(\tau_{\text{asym}}\).
+\section{Penalty Tether}
 
-\section{Unilateral Penalty Regularization}
+A flexible tether of maximum length \(L\) connects the COM to an anchor at the origin. We track the distance \(r = \sqrt{x^2 + y^2}\) between them.
 
-A fixed spatial anchor point is connected to the system via a flexible tether of maximum length \(L\). The radial distance \(r = \sqrt{x^2 + y^2}\) from the tether anchor to the COM is continuously monitored.
-
-To eliminate discrete momentum resets and DAE index-change failures, the tether is modeled as a unilateral elastic constraint governed by a high-stiffness penalty parameter:
+We model the tether as a stiff unilateral spring to avoid momentum resets and index changes:
 
 \begin{equation}
 \mathbf{F}_{\text{tether}} = \begin{cases} 0 & \text{if } r \le L \\ -k(r - L)\hat{\mathbf{r}} - c_{\text{damper}}(\mathbf{v} \cdot \hat{\mathbf{r}})\hat{\mathbf{r}} & \text{if } r > L \end{cases}
 \end{equation}
 
-The unilateral tether constraint is enforced using a high-stiffness penalty parameter of $k = 1,000,000\text{ N/m}$ and a damping coefficient of $c_{\text{damper}} = 500\text{ N}\cdot\text{s/m}$. This specific value balances constraint precision against numerical conditioning: it introduces an internal high-frequency characteristic scale defined by the natural frequency $\omega_n = \sqrt{k/m} = 1000\text{ rad/s}$ ($\approx 159\text{ Hz}$). In the numerical simulation, this parametrization restricts the maximum constraint violation (radial extension beyond $L = 3.0\text{ m}$) to $\Delta r \approx 4.0 \times 10^{-6}\text{ m}$, ensuring smooth solver convergence without artificial numerical chattering.
+We set the tether stiffness to $k = 1,000,000\text{ N/m}$ and the damping coefficient to $c_{\text{damper}} = 500\text{ N}\cdot\text{s/m}$. These parameters balance constraint accuracy against solver stability, giving a natural frequency of $\omega_n = \sqrt{k/m} = 1000\text{ rad/s}$ ($\approx 159\text{ Hz}$). Stretch past $L = 3.0\text{ m}$ stays within $\Delta r \approx 4.0 \times 10^{-6}\text{ m}$ without numerical chatter.
 
-While taking the formal mathematical limit $k \to \infty$ rigorously recovers an ideal rigid boundary [5], practical integration requires a finite, well-conditioned threshold. The chosen $k = 1,000,000$ value sits safely below the spectral radius limit where extreme stiffness forces step-size collapse, while remaining high enough to render elastic extension dynamically negligible. Because the tether is anchored precisely at the COM, tension contributes purely to translational acceleration without introducing direct external torque components around the COM.
+Integration requires a finite stiffness even though $k \to \infty$ recovers a rigid boundary \cite{...}. Using $k = 1,000,000$ stays below the spectral radius limit while keeping stretch negligible. Because the tether attaches at the COM, tension drives only translation and adds no torque.
 
-\section{Numerical Architecture and Solver Selection}
+\section{Numerical Method}
 
-The high penalty stiffness (\(k = 1,000,000\)) introduces extreme local stiffness during the microscopic transition when the chain goes taut. Explicit integration methods fail entirely in this regime due to restrictive step-size boundaries governed by the maximal eigenvalue of the stiffness matrix.
+Setting \(k = 1,000,000\) makes the equations locally stiff as the chain pulls tight. Explicit solvers fail because the largest eigenvalue of the Jacobian forces tiny time steps.
 
-To avoid the pitfalls of traditional event-driven DAE solvers—which require explicit event detection, root-finding halts, and algebraic re-initialization that frequently cause energy drift or numerical chattering—we implement a continuous penalty-regularized ODE framework solved via standard robust implicit Runge-Kutta collocation (specifically, an $L$-stable Radau IIA backend). This integration architecture automatically adapts its step size to resolve high-frequency tension spikes while maintaining rigorous thermodynamic tracking of non-conservative energy dissipation, bypassing the need for a custom low-level solver implementation.
+We integrate the ODEs with an $L$-stable Radau IIA implicit Runge-Kutta solver instead of an event-driven DAE method. This avoids root-finding halts and algebraic re-initialization, which often cause energy drift or chatter. Adaptive stepping captures tension spikes while tracking energy dissipation without custom code.
 
-For the numerical simulations presented in Figures 1--4, the system parameters are fixed as follows: total mass $m = 1.0\text{ kg}$, moment of inertia $I = 0.5\text{ kg}\cdot\text{m}^2$, and maximum tether length $L = 3.0\text{ m}$ anchored at the origin $(0,0)$. The anisotropic medium drag is governed by longitudinal and transverse damping coefficients $c_{\parallel} = 0.01\text{ kg/m}$ and $c_{\perp} = 50.0\text{ kg/m}$, with the asymmetric drag offset vector defined in the body frame at $\mathbf{r}_f = [0.5, -0.5]^T\text{ m}$. The unilateral tether constraint utilizes a penalty stiffness of $k = 1,000,000\text{ N/m}$ coupled with a damping coefficient of $c_{\text{damper}} = 500\text{ N}\cdot\text{s/m}$. Initial state conditions are set to $[X_0, Y0, \theta_0, u_0, v_0, \Omega_0] = [0.0, 2.5, 0.0, -3.0, 0.0, 1.0]$.
+Figures 1--4 use a mass of $m = 1.0\text{ kg}$, moment of inertia $I = 0.5\text{ kg}\cdot\text{m}^2$, and tether length $L = 3.0\text{ m}$ anchored at $(0,0)$. The drag coefficients are $c_{\parallel} = 0.01\text{ kg/m}$ and $c_{\perp} = 50.0\text{ kg/m}$ with an offset of $\mathbf{r}_f = [0.5, -0.5]^T\text{ m}$. We set stiffness to $k = 1,000,000\text{ N/m}$, damping to $c_{\text{damper}} = 500\text{ N}\cdot\text{s/m}$, and the initial state to $[X_0, Y_0, \theta_0, u_0, v_0, \Omega_0] = [0.0, 2.5, 0.0, -3.0, 0.0, 1.0]$.
 
 \section{Results and Discussion}
 \label{sec:results}
 
-To evaluate the high-stiffness penalty formulation (\(k = 1,000,000\)) combined with the implicit Radau collocation backend, we examine the spatial dynamics, constraint enforcement, phase-space structure, and thermodynamic energy ledger of the tethered dissipative system over a \(10\,\text{s}\) integration window.
+A \(10\,\text{s}\) run with \(k = 1,000,000\) tests the penalty solver across trajectory, tether stretch, phase portraits, and energy balance.
 
-\subsection{Spatial Trajectory and Radial Constraint Enforcement}
+\subsection{Trajectory and Constraint}
 
-The global spatial evolution of the system is illustrated in Fig.~\ref{fig:trajectory}.
+The body traces a curved path inside the tether boundary (Fig.~\ref{fig:trajectory}).
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.48\textwidth]{figure1_trajectory.pdf}
-\caption{Global spatial trajectory of the system center of mass relative to the fixed tether anchor located at \((0,0)\). The transition from free asymmetric drift to constrained orbital motion along the radial boundary \(r = L\) is governed by the unilateral penalty formulation.}
+\caption{Center-of-mass trajectory relative to the tether anchor at \((0,0)\). Once the body reaches the boundary \(r = L\), the penalty force guides it from free asymmetric drift into circular motion.}
 \label{fig:trajectory}
 \end{figure}
 \FloatBarrier
-As shown, the unconstrained phase exhibits characteristic asymmetric drift under anisotropic hydrodynamic drag. Upon reaching the critical radial distance \(L\), the unilateral tether constraint engages. The high-stiffness penalty method successfully restricts radial expansion without introducing spurious geometric drift or instability.\vspace{1em}
-
-The local mechanics of this constraint activation are quantified in Fig.~\ref{fig:tethersnap}.
-
+Anisotropic drag drives asymmetric drift during the free phase. Once the body reaches \(L\), the tether pulls tight and the penalty spring halts radial growth without slip or instability.\vspace{1em}
+\FloatBarrier
+Tension spikes and damps out right as the tether engages (Fig.~\ref{fig:tethersnap}).\FloatBarrier
+\FloatBarrier
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.48\textwidth]{figure2_tethersnap.pdf}
-\caption{Time-series evolution of the system: (a) radial distance \(r(t)\) against the tether limit \(L\), showing constraint boundary adherence, and (b) the corresponding high-frequency penalty force magnitude \(F_{\text{tether}}\) induced upon impact.}
+\caption{Tether engagement over time: (a) distance \(r(t)\) against the limit \(L\), and (b) force \(F_{\text{tether}}\) during impact.}
 \label{fig:tethersnap}
 \end{figure}
 \FloatBarrier
-Through rigorous numerical stress-testing, raising the stiffness further to $k = 5 \times 10^6\text{ N/m}$ under fixed error tolerances ($\text{rtol}=10^{-8}$) was found to trigger numerical conditioning degradation. The extreme spectral radius of the stiff subsystem causes local truncation error estimation anomalies, counterintuitively increasing the maximum observed penetration boundary layer to $\Delta r \approx 9.0 \times 10^{-6}\text{ m}$. This empirical verification establishes that $k = 1,000,000\text{ N/m}$ represents the optimal thermodynamic execution threshold---the definitive numerical ceiling where constraint rigidity balances precisely against adaptive step-size error boundaries.
+Raising the stiffness to $k = 5 \times 10^6\text{ N/m}$ at a fixed tolerance ($\text{rtol}=10^{-8}$) degrades conditioning. A larger spectral radius skews local error estimates, increasing stretch to $\Delta r \approx 9.0 \times 10^{-6}\text{ m}$. At $k = 1,000,000\text{ N/m}$, the solver holds the tightest constraint before step-size accuracy drops.
 
-The radial distance tracking demonstrates that violations of the constraint boundary $r \le L$ remain tightly bounded within a microscopic geometric limit ($\Delta r \approx 4.0 \times 10^{-6}\text{ m}$). 
+Stretch past $r \le L$ stays within $\Delta r \approx 4.0 \times 10^{-6}\text{ m}$.
 \FloatBarrier
-\subsection{Phase-Space Dynamics and Thermodynamic Consistency}
+\subsection{Phase Portrait and Energy Balance}
 
-We examine the dissipative dynamics using the velocity-space phase portrait presented in Fig.~\ref{fig:phasespace}.
-
+The phase portrait tracks how drag damps the motion (Fig.~\ref{fig:phasespace}).
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.48\textwidth]{figure3_phasespace.pdf}
-\caption{Phase portrait in velocity components (\(v_x, v_y\)) illustrating the transition from the initial state to the bounded asymptotic attractor under anisotropic hydrodynamic drag.}
+\caption{Phase portrait (\(v_x, v_y\)) showing the path from the initial state to a bounded orbit under anisotropic drag.}
 \label{fig:phasespace}
 \end{figure}
 
 \FloatBarrier
 
-Unlike conservative Hamiltonian systems, the asymmetric drag breaks phase-volume preservation (Liouville's theorem). The trajectory exhibits sharp angular kinks corresponding to the instantaneous penalty-force impacts, subsequently spiraling inward and contracting onto a stable, bounded limit attractor.\vspace{1em}
+Asymmetric drag breaks Liouville's phase-volume preservation. Sharp kinks mark each tether impact before the path spirals onto a bounded orbit.\vspace{1em}
 
-Finally, the thermodynamic integrity of the numerical scheme is verified via the energy ledger in Fig.~\ref{fig:energyledger}.
+Total energy stays balanced (Fig.~\ref{fig:energyledger}).
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.48\textwidth]{figure4_energyledger.pdf}
-\caption{Evolution of the system energy ledger, tracking total mechanical energy \(E_{\text{total}}\), kinetic energy \(T_{\text{kinetic}}\), spring potential energy \(V_{\text{spring}}\), and cumulative energy dissipated \(W_{\text{dissipated}}\).}
+\caption{Energy balance tracking total \(E_{\text{total}}\), kinetic \(T_{\text{kinetic}}\), spring potential \(V_{\text{spring}}\), and dissipated work \(W_{\text{dissipated}}\).}
 \label{fig:energyledger}
 \end{figure}
 \FloatBarrier
-The energy ledger demonstrates strict thermodynamic consistency. Total mechanical energy \(E_{\text{total}}\) exhibits a sharp drop upon tether engagement; while appearing as an apparent discontinuity due to macro-scale time-axis scaling, this transition represents continuous, highly damped elastic energy dissipation resolved over microscopic solver substeps by the penalty formulation. Following this transition, \(E_{\text{total}}\) decreases monotonically in exact correspondence with the nonconservative work bled off by asymmetric drag (\(W_{\text{dissipated}}\)). The spring potential energy \(V_{\text{spring}}\) exhibits localized, transient spikes precisely matching the tether-engagement intervals, verifying that no artificial energy is injected into or created by the numerical solver.
+Total energy \(E_{\text{total}}\) drops sharply when the tether engages. Although the time axis makes this look like a jump, the solver resolves the damped elastic loss smoothly over substeps. Subsequent decay in \(E_{\text{total}}\) matches the drag work \(W_{\text{dissipated}}\). Spring potential energy \(V_{\text{spring}}\) spikes only during tether contact, proving the integration adds no energy.
 
 \section{Conclusion}
-This work demonstrates a stable, penalty-regularized implicit Radau collocation framework for simulating complex chiral trajectories in constrained rigid-body systems. By avoiding ideal constraint abstractions, the method robustly handles asymmetric drag and unilateral bounds, offering a versatile foundation that extends directly to towed marine cables, soft robotics, and constrained molecular dynamics.
+This penalty-based Radau solver simulates chiral trajectories in rigid bodies. Replacing ideal constraints with a stiff tether lets it handle asymmetric drag and unilateral bounds. The same approach models towed marine cables, soft robotics, and molecular dynamics.
 \newpage
 \noindent\textbf{Author Declarations:}
 The author has no conflicts to disclose.
